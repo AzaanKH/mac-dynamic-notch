@@ -3,6 +3,7 @@ import SwiftUI
 struct FocusTimerSectionView: View {
   let timer: FocusTimerController
   @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: 14) {
@@ -30,7 +31,7 @@ struct FocusTimerSectionView: View {
         lineWidth: 8,
         isDashed: differentiateWithoutColor && timer.phase != .completed
       )
-      .animation(.linear(duration: 0.2), value: timer.progress)
+      .animation(reduceMotion ? nil : .linear(duration: 0.2), value: timer.progress)
 
       VStack(spacing: 4) {
         Image(systemName: timer.phase == .completed ? "checkmark" : "timer")

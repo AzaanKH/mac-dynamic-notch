@@ -295,7 +295,7 @@ struct ActivityStatusGlyph: View {
       // threads. One pulse per update still shows the work is alive.
       .symbolEffect(.pulse, options: .nonRepeating, value: updatePulses)
       .symbolEffect(.bounce, options: .repeat(2), value: approvalBounces)
-      .completionBounce(state == .succeeded)
+      .completionBounce(state == .succeeded, changedAt: lastUpdate)
       .symbolSwap(on: state)
       // Bounce only on the change into approval, not when a view is created
       // already in that state or when the request is resolved.
@@ -653,14 +653,26 @@ private struct SymbolSwapModifier<Value: Equatable>: ViewModifier {
 
 private struct CompletionBounceModifier: ViewModifier {
   let isComplete: Bool
+  let changedAt: Date?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var bounces = 0
+
+  /// How recent a completion must be for a newly created glyph to mark it.
+  private static let freshness: TimeInterval = 2
 
   func body(content: Content) -> some View {
     content
       .symbolEffect(.bounce, options: .nonRepeating, value: bounces)
       .onChange(of: isComplete) { _, isComplete in
         if isComplete, !reduceMotion { bounces += 1 }
+      }
+      .task {
+        guard isComplete, !reduceMotion, let changedAt,
+          -changedAt.timeIntervalSinceNow < Self.freshness
+        else { return }
+        // Wait for the surface's entrance, so the bounce is seen.
+        try? await Task.sleep(for: .milliseconds(250))
+        bounces += 1
       }
   }
 }
@@ -685,9 +697,11 @@ extension View {
   }
 
   /// Bounces a symbol once when `isComplete` turns true, marking the moment
-  /// work finishes. A view that appears already complete stays still.
-  func completionBounce(_ isComplete: Bool) -> some View {
-    modifier(CompletionBounceModifier(isComplete: isComplete))
+  /// work finishes. A view that appears already complete stays still, unless
+  /// `changedAt` shows it completed a moment ago: a finished agent leaves the
+  /// active list, so the glyph that shows its success is often a new one.
+  func completionBounce(_ isComplete: Bool, changedAt: Date? = nil) -> some View {
+    modifier(CompletionBounceModifier(isComplete: isComplete, changedAt: changedAt))
   }
 
   /// Rolls changed digits into place instead of replacing the whole label.

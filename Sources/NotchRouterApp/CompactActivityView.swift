@@ -9,6 +9,7 @@ struct CompactActivityView: View {
   let isPeek: Bool
   let currentSection: NotchSection?
   let onSelectSection: (NotchSection) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: 5) {
@@ -97,7 +98,7 @@ struct CompactActivityView: View {
       {
         NotchProgressRing(progress: progress, tint: activity.state.tint)
           .frame(width: 18, height: 18)
-          .animation(.snappy(duration: 0.3), value: progress)
+          .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: progress)
           .accessibilityElement()
           .accessibilityLabel("Progress")
           .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))

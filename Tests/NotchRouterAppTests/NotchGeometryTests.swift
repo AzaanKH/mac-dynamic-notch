@@ -95,30 +95,47 @@ func surfaceBodyClearsTheHardwareNotchInEveryMode() {
 }
 
 @Test
-func hoverGrowsOnlyTheCompactSurface() {
-  let geometry = NotchGeometry(
-    screenWidth: 1_512,
-    safeAreaTop: 32,
-    auxiliaryTopLeftWidth: 656,
-    auxiliaryTopRightWidth: 656
+func hoverGrowsOnlyTheCompactSurfaceAndThePreviewContainsIt() {
+  let notched = NotchGeometry(
+    screenWidth: 1_512, safeAreaTop: 32, auxiliaryTopLeftWidth: 656, auxiliaryTopRightWidth: 656
   )
-  let presentation = CompactPresentation()
-  func size(_ mode: SurfaceMode, hovered: Bool) -> CGSize {
-    geometry.surfaceSize(
-      for: mode, presentation: presentation, hasRecentActivity: false, isHovered: hovered
-    )
-  }
+  let noNotch = NotchGeometry(
+    screenWidth: 1_920, safeAreaTop: 0, auxiliaryTopLeftWidth: nil, auxiliaryTopRightWidth: nil
+  )
+  var agent = CompactPresentation()
+  agent.update(available: [.agent], needsApproval: false)
+  var music = CompactPresentation()
+  music.update(available: [.music], needsApproval: false)
+  var musicWithIndicator = CompactPresentation()
+  musicWithIndicator.update(available: [.music, .battery], needsApproval: false)
 
-  let resting = size(.compact, hovered: false)
-  let hovered = size(.compact, hovered: true)
-  #expect(hovered.width > resting.width)
-  #expect(hovered.height > resting.height)
-  // The hover never makes the compact surface outgrow the preview it leads to.
-  #expect(hovered.width < size(.peek, hovered: false).width)
-  #expect(hovered.height < size(.peek, hovered: false).height)
+  for geometry in [notched, noNotch] {
+    for presentation in [CompactPresentation(), agent, music, musicWithIndicator] {
+      for hasRecentActivity in [false, true] {
+        func size(_ mode: SurfaceMode, hovered: Bool) -> CGSize {
+          geometry.surfaceSize(
+            for: mode, presentation: presentation,
+            hasRecentActivity: hasRecentActivity, isHovered: hovered
+          )
+        }
+        func body(_ mode: SurfaceMode, hovered: Bool) -> CGFloat {
+          size(mode, hovered: hovered).width - 2 * NotchSurfaceMetrics(mode: mode).earRadius
+        }
 
-  for mode in [SurfaceMode.peek, .expanded] {
-    #expect(size(mode, hovered: true) == size(mode, hovered: false))
+        let resting = size(.compact, hovered: false)
+        let hovered = size(.compact, hovered: true)
+        #expect(hovered.width > resting.width)
+        #expect(hovered.height > resting.height)
+        // A pointer that opened the preview from the edge of the hovered
+        // wings must still be inside it, or the preview closes under it.
+        #expect(body(.peek, hovered: false) >= body(.compact, hovered: true))
+        #expect(size(.peek, hovered: false).height > hovered.height)
+
+        for mode in [SurfaceMode.peek, .expanded] {
+          #expect(size(mode, hovered: true) == size(mode, hovered: false))
+        }
+      }
+    }
   }
 }
 
