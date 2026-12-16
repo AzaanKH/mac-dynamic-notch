@@ -41,7 +41,7 @@ struct MusicTimelineView: View {
           Spacer()
           Text("-\(Self.formatTime(max(0, snapshot.duration - position)))")
         }
-        .font(.caption.monospacedDigit())
+        .font(.notchNumeral(.caption, weight: .medium))
         .dashboardSecondaryText()
       }
     }

@@ -7,7 +7,6 @@ struct CompactFocusTimerView: View {
   let isPeek: Bool
   let onSelectSection: (NotchSection) -> Void
   @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
-  @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
     VStack(spacing: 5) {
@@ -44,7 +43,7 @@ struct CompactFocusTimerView: View {
       HStack(spacing: 7) {
         VStack(alignment: .trailing, spacing: 1) {
           Text(timer.formattedRemaining)
-            .font(.callout.weight(.bold).monospacedDigit())
+            .font(.notchNumeral(.callout))
             .dashboardTint(.indigo)
             .rollingNumber(timer.formattedRemaining, countsDown: true)
           if isPeek {
@@ -70,11 +69,7 @@ struct CompactFocusTimerView: View {
           .font(.caption.weight(.semibold))
           .dashboardSecondaryText()
         Text(timer.formattedRemaining)
-          .font(
-            (isPeek ? Font.title3 : Font.callout)
-              .weight(.bold)
-              .monospacedDigit()
-          )
+          .font(.notchNumeral(isPeek ? .title3 : .callout))
           .rollingNumber(timer.formattedRemaining, countsDown: true)
       }
 
@@ -92,25 +87,16 @@ struct CompactFocusTimerView: View {
 
   private func timerGlyph(size: CGFloat) -> some View {
     ZStack {
-      Circle()
-        .stroke(
-          .white.opacity(contrast == .increased ? 0.5 : 0.2),
-          lineWidth: 2
-        )
-      Circle()
-        .trim(from: 0, to: timer.progress)
-        .stroke(
-          timer.phase == .completed ? Color.green : Color.indigo,
-          style: StrokeStyle(
-            lineWidth: 2,
-            lineCap: .round,
-            dash: differentiateWithoutColor && timer.phase != .completed ? [3, 2] : []
-          )
-        )
-        .rotationEffect(.degrees(-90))
+      NotchProgressRing(
+        progress: timer.progress,
+        tint: timer.phase == .completed ? .green : .indigo,
+        lineWidth: size >= 21 ? 3 : 2.5,
+        isDashed: differentiateWithoutColor && timer.phase != .completed
+      )
       Image(systemName: timer.phase == .completed ? "checkmark" : "timer")
         .font(.system(size: size * 0.38, weight: .bold))
         .dashboardTint(timer.phase == .completed ? .green : .indigo)
+        .completionBounce(timer.phase == .completed)
     }
     .frame(width: size, height: size)
   }

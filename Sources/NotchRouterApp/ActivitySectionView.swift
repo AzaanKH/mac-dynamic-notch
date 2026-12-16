@@ -74,7 +74,7 @@ struct ActivitySectionView: View {
               Text(filter.title)
                 .lineLimit(1)
               Text("\(count(for: filter))")
-                .font(.caption2.weight(.bold).monospacedDigit())
+                .font(.notchNumeral(.caption2))
                 .padding(.horizontal, 5)
                 .frame(minWidth: 18, minHeight: 17)
                 .background(.white.opacity(0.1), in: Capsule())
@@ -201,7 +201,7 @@ private struct ActivityGroupSection: View {
           .tracking(0.7)
           .dashboardSecondaryText()
         Text("\(activities.count)")
-          .font(.caption2.weight(.bold).monospacedDigit())
+          .font(.notchNumeral(.caption2))
           .dashboardTint(group.tint)
           .padding(.horizontal, 5)
           .frame(minWidth: 18, minHeight: 17)
@@ -279,7 +279,7 @@ private struct ActivityFilterButtonStyle: ButtonStyle {
             lineWidth: contrast == .increased ? 1.5 : 0.5
           )
       }
-      .scaleEffect(configuration.isPressed ? 0.98 : 1)
+      .notchPressEffect(configuration.isPressed, scale: 0.97)
       .contentShape(.focusEffect, Capsule())
   }
 }
@@ -290,6 +290,7 @@ private struct ActivityCard: View {
 
   @State private var showsDetails = false
   @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(alignment: .leading, spacing: 9) {
@@ -341,7 +342,9 @@ private struct ActivityCard: View {
 
       HStack(spacing: 6) {
         Button(showsDetails ? "Hide details" : "Show details") {
-          showsDetails.toggle()
+          withAnimation(reduceMotion ? NotchMotion.reduced : NotchMotion.section) {
+            showsDetails.toggle()
+          }
         }
         .buttonStyle(NotchSubtleButtonStyle())
         .accessibilityValue(showsDetails ? "Expanded" : "Collapsed")
@@ -395,6 +398,8 @@ private struct ActivityCard: View {
           }
         }
         .padding(.top, 2)
+        // The history settles 4 pt down into the space the card opens for it.
+        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -4)))
       }
     }
     .padding(12)

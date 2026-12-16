@@ -92,19 +92,19 @@ struct SystemSectionView: View {
       HStack(spacing: 7) {
         Image(systemName: "battery.100percent.bolt")
           .font(.caption.weight(.bold))
-          .dashboardTint(.green)
+          .dashboardTint(NotchAccent.mint)
         Text("Battery")
           .font(.caption.weight(.semibold))
           .dashboardSecondaryText()
         Spacer()
         Text("Charging")
           .font(.caption.weight(.semibold))
-          .dashboardTint(.green)
+          .dashboardTint(NotchAccent.mint)
       }
 
       HStack(alignment: .firstTextBaseline) {
         Text("\(charging.level)%")
-          .font(.title3.weight(.bold).monospacedDigit())
+          .font(.notchNumeral(.title3))
           .rollingNumber(charging.level)
         Spacer()
         Text(charging.estimateLabel)
@@ -114,7 +114,7 @@ struct SystemSectionView: View {
       }
 
       ProgressView(value: Double(charging.level) / 100)
-        .tint(.green)
+        .tint(NotchAccent.mint)
     }
     .padding(11)
     .dashboardSurface(cornerRadius: 13)
@@ -143,7 +143,7 @@ struct SystemSectionView: View {
         Spacer()
       }
       Text(value)
-        .font(.title3.weight(.bold).monospacedDigit())
+        .font(.notchNumeral(.title3))
         .lineLimit(1)
       Text(detail)
         .font(.caption)
@@ -174,7 +174,7 @@ struct SystemSectionView: View {
         Spacer()
         if let wifiSignal = monitor.network.wifiSignal {
           Text("\(wifiSignal) dBm")
-            .font(.caption.weight(.semibold).monospacedDigit())
+            .font(.notchNumeral(.caption, weight: .semibold))
             .dashboardSecondaryText()
         }
       }
@@ -224,7 +224,7 @@ struct SystemSectionView: View {
         .dashboardTint(tint)
       VStack(alignment: .leading, spacing: 1) {
         Text(value)
-          .font(.callout.weight(.semibold).monospacedDigit())
+          .font(.notchNumeral(.callout, weight: .semibold))
         Text("\(total) since launch")
           .font(.caption2)
           .dashboardTertiaryText()
@@ -245,7 +245,7 @@ struct SystemSectionView: View {
         .controlSize(.small)
     case .success(let milliseconds):
       Text("\(milliseconds) ms")
-        .font(.caption.weight(.semibold).monospacedDigit())
+        .font(.notchNumeral(.caption, weight: .semibold))
         .dashboardTint(.green)
     case .failed:
       Image(systemName: "exclamationmark.triangle.fill")

@@ -95,6 +95,34 @@ func surfaceBodyClearsTheHardwareNotchInEveryMode() {
 }
 
 @Test
+func hoverGrowsOnlyTheCompactSurface() {
+  let geometry = NotchGeometry(
+    screenWidth: 1_512,
+    safeAreaTop: 32,
+    auxiliaryTopLeftWidth: 656,
+    auxiliaryTopRightWidth: 656
+  )
+  let presentation = CompactPresentation()
+  func size(_ mode: SurfaceMode, hovered: Bool) -> CGSize {
+    geometry.surfaceSize(
+      for: mode, presentation: presentation, hasRecentActivity: false, isHovered: hovered
+    )
+  }
+
+  let resting = size(.compact, hovered: false)
+  let hovered = size(.compact, hovered: true)
+  #expect(hovered.width > resting.width)
+  #expect(hovered.height > resting.height)
+  // The hover never makes the compact surface outgrow the preview it leads to.
+  #expect(hovered.width < size(.peek, hovered: false).width)
+  #expect(hovered.height < size(.peek, hovered: false).height)
+
+  for mode in [SurfaceMode.peek, .expanded] {
+    #expect(size(mode, hovered: true) == size(mode, hovered: false))
+  }
+}
+
+@Test
 func transitionCanvasHoldsBothOutlinesAndOvershoot() {
   let compact = CGSize(width: 432, height: 32)
   let expanded = CGSize(width: 588, height: 500)

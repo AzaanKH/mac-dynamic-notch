@@ -24,6 +24,9 @@ Respect Swift 6 actor isolation. Keep blocking work off the main actor. Preserve
 loopback token boundary and explicit opt-in for integrations. Retain saved-data
 migrations while their formats can still exist on users' machines.
 
+Before UI work, read the canvas in `taste/alcove`: its `:root` values, header
+rules, and the pieces of the kinds the work needs.
+
 Before deleting code or files, check callers, platform callbacks, packaging,
 and documentation references. Keep original artwork and release assets even
 when they are not referenced by Swift code. Avoid speculative abstractions,

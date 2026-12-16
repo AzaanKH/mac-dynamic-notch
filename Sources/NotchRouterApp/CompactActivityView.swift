@@ -74,8 +74,7 @@ struct CompactActivityView: View {
           Text(activity.source)
             .font(.caption.weight(.semibold))
             .dashboardSecondaryText()
-          Text("·")
-            .dashboardTertiaryText()
+          NotchSeparatorDot()
           Text(activity.state.shortLabel)
             .font(.caption.weight(.semibold))
             .dashboardTint(activity.state.tint)
@@ -96,10 +95,12 @@ struct CompactActivityView: View {
       if let progress = activity.progress,
         !activity.state.isTerminal
       {
-        ProgressView(value: progress)
-          .progressViewStyle(.circular)
-          .controlSize(.small)
-          .tint(activity.state.tint)
+        NotchProgressRing(progress: progress, tint: activity.state.tint)
+          .frame(width: 18, height: 18)
+          .animation(.snappy(duration: 0.3), value: progress)
+          .accessibilityElement()
+          .accessibilityLabel("Progress")
+          .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
       } else {
         Image(systemName: "chevron.down")
           .font(.caption.weight(.bold))
@@ -130,7 +131,7 @@ private struct ActiveCountBadge: View {
   var body: some View {
     if count > 0 {
       Text("\(count)")
-        .font(.caption2.weight(.bold).monospacedDigit())
+        .font(.notchNumeral(.caption2))
         .rollingNumber(count)
         .foregroundStyle(contrast == .increased ? Color.black : Color.cyan)
         .padding(.horizontal, 6)

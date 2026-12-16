@@ -380,7 +380,7 @@ struct SystemVolumeSlider: View {
 
       if showsPercentage {
         Text("\(Int(controller.level * 100))%")
-          .font(.caption.monospacedDigit())
+          .font(.notchNumeral(.caption, weight: .medium))
           .dashboardTertiaryText()
           .frame(width: 38, alignment: .trailing)
       }
