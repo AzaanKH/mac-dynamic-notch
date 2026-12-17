@@ -1,7 +1,8 @@
 # Panel navigation
 
-The compact notch expands into six sections. Users can navigate by mouse,
-keyboard, hover shortcuts, or the menu-bar extra.
+The compact notch expands into the sections declared, in order, by
+`NotchSection` in `Sources/NotchRouterApp/NotchViewModel.swift`. Users can
+navigate by mouse, keyboard, hover shortcuts, or the menu-bar extra.
 
 ## Sub-features
 
@@ -12,10 +13,12 @@ keyboard, hover shortcuts, or the menu-bar extra.
 
 ## How to get to it (user POV)
 
-- Hover or click the notch; use Activity, Focus, Files, Music, Clipboard, System.
-- Expanded keyboard controls are 1–6, Left/Right Arrow, Tab/Shift-Tab, Escape.
-- Menu-bar entries are Show Activity, Show Focus Timer, Show Files, Show Music,
-  Show Clipboard, Show System, Settings…, and Quit NotchRouter.
+- Hover or click the notch, then a section button.
+- Expanded keyboard controls are the number keys in section order, Left/Right
+  Arrow, Tab/Shift-Tab, and Escape.
+- The menu-bar extra has a Show… entry per section, plus Settings… and Quit
+  NotchRouter. Read the exact names from its tree; they need not match the
+  section titles.
 - Quit also appears on the hover power button, expanded power button,
   right-click context menu, and Command-Q while expanded.
 
@@ -24,12 +27,12 @@ keyboard, hover shortcuts, or the menu-bar extra.
 Preconditions: doctor passed; exact verification bundle bound to `notch`.
 
 - Expand: click the `NotchRouter` container from fresh state. Require
-  `NOTCH ROUTER`, all six section buttons, and `Private event API ready`.
+  `NOTCH ROUTER`, a button for every section, and `Private event API ready`.
 - Section buttons: click each named button and capture the selected state and
   section-specific controls. Use the corresponding feature recipe for results.
 - Section keys: `await notch.pressKey("2")` then `await notch.getAXState()`
-  must select Focus with Start Focus. Repeat separately for 1 Activity,
-  3 Files, 4 Music, 5 Clipboard, and 6 System.
+  must select the second section. Repeat separately for every other number,
+  matching each to its section's position.
 - Arrow navigation: `await notch.pressKey("Right")` or
   `await notch.pressKey("Left")`, then inspect the selected section.
 - Focus traversal: `await notch.pressKey("Tab")` and
@@ -47,7 +50,6 @@ Preconditions: doctor passed; exact verification bundle bound to `notch`.
 
 ## Gotchas
 
-- Section order is Activity, Focus, Files, Music, Clipboard, System.
 - A physical notch and an external display have different geometry. Capture
   the display used; neither proves the other.
 - If menu-extra or hover controls are absent from the accessibility tree,

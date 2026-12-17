@@ -25,6 +25,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check CLI help and docs
+        run: ./scripts/check-cli-docs.sh
+
       - name: Run test suite
         run: swift test
 

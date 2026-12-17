@@ -7,7 +7,7 @@ opt-in. Their disabled states are part of the default user experience.
 
 - `clipboard.disabled`: capture is off until enabled.
 - `music.disabled`: player polling is off until enabled.
-- `bridge.setup`: browser and Codex integrations have explicit installation controls.
+- `bridge.setup`: the browser bridge and the Codex and Claude Code hooks have explicit installation controls.
 
 ## How to get to it (user POV)
 
@@ -15,9 +15,10 @@ opt-in. Their disabled states are part of the default user experience.
   Enable Clipboard History also appears in Settings → Privacy.
 - Music button, key 4, Show Music menu, or the compact/hover music presentation;
   Enable Music Controls and Settings → Privacy expose the opt-in.
-- Settings → Integrations offers Install Hooks and Install Browser Bridge.
-  CLI equivalents are install-codex-hooks and install-browser-extension,
-  with matching remove commands. Browser toolbar opt-in enables downloads.
+- Settings → Integrations has `Codex hooks` and `Claude Code hooks` rows, each
+  with Install (Reinstall once installed) and Remove, plus Install Browser
+  Bridge. `notchctl help` lists the matching install and remove commands.
+  Browser toolbar opt-in enables downloads.
 
 ## Driving it with native cua_repl
 

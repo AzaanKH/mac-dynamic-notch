@@ -32,11 +32,16 @@ and documentation references. Keep original artwork and release assets even
 when they are not referenced by Swift code. Avoid speculative abstractions,
 placeholder files, and documents that repeat existing instructions.
 
+When a change adds, renames, or removes a `notchctl` command or a user-visible
+control, update `notchctl help`, `README.md`, and the matching recipe in
+`.agents/skills/verify-notchrouter/features/` in the same change.
+
 ## Verification and reporting
 
 Use `swift test --filter <test-name>` for a focused change and `swift test` for
 changes across the package. Use `node --test BrowserExtension/tests/*.test.cjs`
-for browser extension changes. CI runs both. Test observable behavior,
+for browser extension changes. Use `./scripts/check-cli-docs.sh` when CLI
+commands or the docs that name them change. CI runs all three. Test observable behavior,
 failure paths, and wire formats. Avoid tests that only restate constants or
 round-trip synthesized Codable conformance without checking the external format.
 Isolate test defaults, temporary files, ports, and pasteboards.
@@ -47,5 +52,3 @@ only for new edits, failures, or unresolved concerns. Use
 
 Report what changed, verification results, and any unverified behavior in plain,
 concise language. Distinguish existing failures from failures introduced here.
-
-These workflow choices follow the [GPT-6 Astra guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6-astra).
