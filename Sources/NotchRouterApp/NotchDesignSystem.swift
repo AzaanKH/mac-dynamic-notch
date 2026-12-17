@@ -276,11 +276,19 @@ struct MusicAmbientGlow: View {
   }
 }
 
+extension EnvironmentValues {
+  /// `ActivityStore.recentSuccesses`, set by the notch root.
+  @Entry var recentActivitySuccesses: [String: Date] = [:]
+}
+
 struct ActivityStatusGlyph: View {
   let state: ActivityState
   let size: CGFloat
   /// When the activity last changed. Running work pulses once per change.
   var lastUpdate: Date?
+  /// Identifies the activity in `recentActivitySuccesses`.
+  var activityID: String?
+  @Environment(\.recentActivitySuccesses) private var recentSuccesses
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var approvalBounces = 0
@@ -295,7 +303,9 @@ struct ActivityStatusGlyph: View {
       // threads. One pulse per update still shows the work is alive.
       .symbolEffect(.pulse, options: .nonRepeating, value: updatePulses)
       .symbolEffect(.bounce, options: .repeat(2), value: approvalBounces)
-      .completionBounce(state == .succeeded, changedAt: lastUpdate)
+      .completionBounce(
+        state == .succeeded, changedAt: activityID.flatMap { recentSuccesses[$0] }
+      )
       .symbolSwap(on: state)
       // Bounce only on the change into approval, not when a view is created
       // already in that state or when the request is resolved.
@@ -698,8 +708,8 @@ extension View {
 
   /// Bounces a symbol once when `isComplete` turns true, marking the moment
   /// work finishes. A view that appears already complete stays still, unless
-  /// `changedAt` shows it completed a moment ago: a finished agent leaves the
-  /// active list, so the glyph that shows its success is often a new one.
+  /// `changedAt` shows it completed a moment ago: a view created to show a
+  /// success that just arrived still marks it.
   func completionBounce(_ isComplete: Bool, changedAt: Date? = nil) -> some View {
     modifier(CompletionBounceModifier(isComplete: isComplete, changedAt: changedAt))
   }

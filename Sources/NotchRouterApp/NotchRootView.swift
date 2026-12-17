@@ -126,6 +126,7 @@ struct NotchRootView: View {
     }
     .foregroundStyle(contrast == .increased ? Color.white : NotchInk.primary)
     .environment(\.artworkMorphNamespace, reduceMotion ? nil : artworkNamespace)
+    .environment(\.recentActivitySuccesses, store.recentSuccesses)
     .environment(\.colorScheme, .dark)
   }
 
@@ -234,7 +235,10 @@ struct NotchRootView: View {
     if viewModel.presentation.primary == .music, let snapshot = music.nowPlaying {
       MusicArtworkView(snapshot: snapshot, size: 18, cornerRadius: 4)
     } else if viewModel.presentation.primary == .agent, let activity = store.activeActivity {
-      ActivityStatusGlyph(state: activity.state, size: 16, lastUpdate: activity.updatedAt)
+      ActivityStatusGlyph(
+        state: activity.state, size: 16,
+        lastUpdate: activity.updatedAt, activityID: activity.id
+      )
     } else {
       Image(systemName: viewModel.presentation.primary?.symbolName ?? "sparkles")
     }

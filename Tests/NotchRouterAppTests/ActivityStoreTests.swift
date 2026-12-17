@@ -462,3 +462,48 @@ private func permissions(of url: URL) throws -> Int {
   let value = try #require(attributes[.posixPermissions] as? NSNumber)
   return value.intValue & 0o777
 }
+
+@MainActor
+@Test
+func successesAreRememberedByArrivalTimeOnlyWhenTheyHappen() throws {
+  let directory = FileManager.default.temporaryDirectory
+    .appendingPathComponent(UUID().uuidString, isDirectory: true)
+  defer { try? FileManager.default.removeItem(at: directory) }
+
+  var now = Date(timeIntervalSince1970: 1_000)
+  let store = ActivityStore(
+    storageURL: directory.appendingPathComponent("activities.json"),
+    dateProvider: { now }
+  )
+  func send(_ id: String, _ state: ActivityState, timestamp: Date? = nil) throws {
+    try store.ingest(
+      ActivityEventRequest(
+        activityID: id, source: "Codex", title: "Run tests", state: state, timestamp: timestamp
+      )
+    )
+  }
+
+  try send("build", .running)
+  #expect(store.recentSuccesses.isEmpty)
+
+  // An integration may backdate the event; the arrival time is what counts.
+  now = now.addingTimeInterval(10)
+  try send("build", .succeeded, timestamp: Date(timeIntervalSince1970: 1_000))
+  #expect(store.recentSuccesses["build"] == now)
+
+  // A repeated success is not a new one.
+  let firstArrival = now
+  now = now.addingTimeInterval(5)
+  try send("build", .succeeded)
+  #expect(store.recentSuccesses["build"] == firstArrival)
+
+  // Failures are not successes, and old successes are forgotten.
+  now = now.addingTimeInterval(ActivityStore.successMemory)
+  try send("deploy", .failed)
+  #expect(store.recentSuccesses.isEmpty)
+
+  try send("lint", .succeeded)
+  #expect(store.recentSuccesses["lint"] == now)
+  store.dismiss("lint")
+  #expect(store.recentSuccesses.isEmpty)
+}

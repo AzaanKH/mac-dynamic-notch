@@ -295,7 +295,10 @@ private struct ActivityCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 9) {
       HStack(alignment: .top, spacing: 9) {
-        ActivityStatusGlyph(state: activity.state, size: 25, lastUpdate: activity.updatedAt)
+        ActivityStatusGlyph(
+          state: activity.state, size: 25,
+          lastUpdate: activity.updatedAt, activityID: activity.id
+        )
 
         VStack(alignment: .leading, spacing: 3) {
           HStack(spacing: 5) {
