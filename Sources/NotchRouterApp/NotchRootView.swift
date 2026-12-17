@@ -15,6 +15,7 @@ struct NotchRootView: View {
   let onOpenSettings: () -> Void
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.colorSchemeContrast) private var contrast
   @Namespace private var artworkNamespace
 
   private var metrics: NotchSurfaceMetrics {
@@ -66,9 +67,7 @@ struct NotchRootView: View {
 
       content
         .padding(.horizontal, metrics.earRadius)
-        .transition(
-          reduceMotion ? AnyTransition.opacity : AnyTransition(NotchMorphTransition())
-        )
+        .transition(morphTransition)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .clipShape(NotchSurfaceShape(metrics))
@@ -125,8 +124,14 @@ struct NotchRootView: View {
     } isTargeted: { isTargeted in
       viewModel.prepareForFileDrop(isTargeted: isTargeted)
     }
+    .foregroundStyle(contrast == .increased ? Color.white : NotchInk.primary)
     .environment(\.artworkMorphNamespace, reduceMotion ? nil : artworkNamespace)
+    .environment(\.recentActivitySuccesses, store.recentSuccesses)
     .environment(\.colorScheme, .dark)
+  }
+
+  private var morphTransition: AnyTransition {
+    reduceMotion ? .opacity : .notchMorph
   }
 
   @ViewBuilder
@@ -140,10 +145,15 @@ struct NotchRootView: View {
       {
         Color.clear
       } else {
+        // A new primary activity empties the surface before it fills again.
         menuBarContent
+          .id(viewModel.presentation.primary)
+          .transition(morphTransition)
       }
     case .peek:
       compactContent(isPeek: true)
+        .id(viewModel.presentation.primary)
+        .transition(morphTransition)
     case .expanded:
       ExpandedDashboardView(
         store: store,
@@ -195,7 +205,12 @@ struct NotchRootView: View {
             tint: music.artworkPalette?.accent ?? .pink
           )
         } else {
-          Text(compactStatus).lineLimit(1).monospacedDigit()
+          Text(compactStatus).lineLimit(1)
+            .font(
+              compactStatusIsValue
+                ? .notchNumeral(.caption2)
+                : .caption2.weight(.semibold).monospacedDigit()
+            )
             .rollingNumber(compactStatus, countsDown: viewModel.presentation.primary == .focus)
         }
         if viewModel.presentation.showsIndicator {
@@ -220,7 +235,10 @@ struct NotchRootView: View {
     if viewModel.presentation.primary == .music, let snapshot = music.nowPlaying {
       MusicArtworkView(snapshot: snapshot, size: 18, cornerRadius: 4)
     } else if viewModel.presentation.primary == .agent, let activity = store.activeActivity {
-      ActivityStatusGlyph(state: activity.state, size: 16)
+      ActivityStatusGlyph(
+        state: activity.state, size: 16,
+        lastUpdate: activity.updatedAt, activityID: activity.id
+      )
     } else {
       Image(systemName: viewModel.presentation.primary?.symbolName ?? "sparkles")
     }
@@ -234,6 +252,14 @@ struct NotchRootView: View {
     case .music: music.nowPlaying?.title ?? "Music"
     case .battery: "Charging"
     case nil: store.currentActivity?.source ?? ""
+    }
+  }
+
+  /// Timers, levels, and percentages are values; agent states are words.
+  private var compactStatusIsValue: Bool {
+    switch viewModel.presentation.primary {
+    case .focus, .battery, .download: true
+    case .agent, .music, nil: false
     }
   }
 

@@ -15,7 +15,7 @@ extension ActivityState {
     switch self {
     case .queued, .running:
       .active
-    case .needsApproval:
+    case .needsApproval, .limited:
       .attentionRequired
     case .stale, .succeeded, .failed, .cancelled:
       .completed
@@ -33,6 +33,14 @@ final class ActivityStore {
 
   private(set) var activities: [AIActivity] = []
   private(set) var retentionLimit: Int
+
+  /// When the app received each recent success, by activity ID. A finished
+  /// activity leaves the active list, so the glyph that shows its success is
+  /// usually created after the event; this lets it still mark the moment.
+  /// Arrival time, not the event's own timestamp, which integrations may
+  /// backdate. Entries older than `successMemory` are dropped on each ingest.
+  private(set) var recentSuccesses: [String: Date] = [:]
+  static let successMemory: TimeInterval = 60
 
   var onIngest: ((AIActivity) -> Void)?
 
@@ -116,6 +124,7 @@ final class ActivityStore {
 
     let activity: AIActivity
     let hasVisibleChanges: Bool
+    let previousState = activities.first(where: { $0.id == event.activityID })?.state
     if let index = activities.firstIndex(where: { $0.id == event.activityID }) {
       hasVisibleChanges = activities[index].apply(event, now: now)
       activity = activities[index]
@@ -125,6 +134,7 @@ final class ActivityStore {
       hasVisibleChanges = true
     }
 
+    recordSuccess(of: activity, previousState: previousState, at: now)
     sortActivities()
     trimActivitiesIfNeeded()
     persist()
@@ -153,7 +163,19 @@ final class ActivityStore {
     return true
   }
 
+  private func recordSuccess(of activity: AIActivity, previousState: ActivityState?, at now: Date) {
+    var successes = recentSuccesses.filter { now.timeIntervalSince($0.value) < Self.successMemory }
+    if activity.state == .succeeded, previousState != .succeeded {
+      successes[activity.id] = now
+    }
+    // Assign only on a change: every glyph reads this through the environment.
+    if successes != recentSuccesses {
+      recentSuccesses = successes
+    }
+  }
+
   func dismiss(_ id: String) {
+    recentSuccesses[id] = nil
     activities.removeAll { $0.id == id }
     persist()
   }
@@ -199,14 +221,14 @@ final class ActivityStore {
     }
   }
 
+  /// A limited agent is listed with attention items but sorts after work in
+  /// progress, so the closed notch keeps showing what is still running.
   private func priority(of state: ActivityState) -> Int {
-    switch state.activityGroup {
-    case .attentionRequired:
-      return 0
-    case .active:
-      return 1
-    case .completed:
-      return 2
+    switch state {
+    case .needsApproval: 0
+    case .queued, .running: 1
+    case .limited: 2
+    case .stale, .succeeded, .failed, .cancelled: 3
     }
   }
 

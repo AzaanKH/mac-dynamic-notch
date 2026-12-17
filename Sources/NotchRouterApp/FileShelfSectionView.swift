@@ -113,15 +113,21 @@ struct FileShelfSectionView: View {
         }
       }
 
-      if let error = store.lastError {
-        Text(error)
-          .font(.caption.weight(.medium))
-          .dashboardTint(.orange)
-          .padding(8)
-          .background(.black.opacity(0.85), in: Capsule())
-          .frame(maxHeight: .infinity, alignment: .bottom)
-          .padding(.bottom, 17)
+      // A container of its own scopes the animation to the bubble, so list
+      // changes made alongside the error keep their own motion.
+      ZStack {
+        if let error = store.lastError {
+          Text(error)
+            .font(.caption.weight(.medium))
+            .dashboardTint(.orange)
+            .padding(8)
+            .background(.black.opacity(0.85), in: Capsule())
+            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
+        }
       }
+      .frame(maxHeight: .infinity, alignment: .bottom)
+      .padding(.bottom, 17)
+      .animation(reduceMotion ? NotchMotion.reduced : .easeOut(duration: 0.2), value: store.lastError)
     }
     .animation(
       reduceMotion ? NotchMotion.reduced : .spring(duration: 0.3, bounce: 0.3),

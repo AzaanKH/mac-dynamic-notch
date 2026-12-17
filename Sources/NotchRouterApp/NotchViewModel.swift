@@ -91,10 +91,13 @@ final class NotchViewModel {
   }
 
   var onModeChange: ((SurfaceMode) -> Void)?
+  /// Called when the pointer enters or leaves the surface. The compact
+  /// surface grows slightly under the pointer before the preview opens.
+  var onPointerChange: (() -> Void)?
 
   private var collapseTask: Task<Void, Never>?
   private var hoverTask: Task<Void, Never>?
-  private var isPointerInside = false
+  private(set) var isPointerInside = false
 
   func activityArrived(_ activity: AIActivity) {
     // Background events update the compact indicator, never open a preview or
@@ -160,7 +163,11 @@ final class NotchViewModel {
   }
 
   func pointerChanged(isInside: Bool) {
+    let changed = isPointerInside != isInside
     isPointerInside = isInside
+    if changed {
+      onPointerChange?()
+    }
     if isInside {
       collapseTask?.cancel()
       hoverTask?.cancel()

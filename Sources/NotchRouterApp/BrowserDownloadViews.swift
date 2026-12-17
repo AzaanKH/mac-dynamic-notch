@@ -230,7 +230,7 @@ struct CompactDownloadView: View {
     VStack(alignment: .trailing, spacing: 1) {
       let label = item.progress?.formatted(.percent.precision(.fractionLength(0))) ?? "Downloading"
       Text(label)
-        .font(.callout.weight(.bold).monospacedDigit())
+        .font(.notchNumeral(.callout))
         .rollingNumber(label)
         .dashboardTint(item.isPaused ? .orange : .blue)
       if isPeek {
@@ -277,7 +277,7 @@ struct CompactBatteryView: View {
         HStack(spacing: 9) {
           Image(systemName: "battery.100percent.bolt")
             .font(.system(size: isPeek ? 23 : 19, weight: .semibold))
-            .dashboardTint(.green)
+            .dashboardTint(NotchAccent.mint)
           batteryLabel
           Spacer(minLength: 8)
           estimateLabel
@@ -300,14 +300,14 @@ struct CompactBatteryView: View {
     HStack(spacing: 6) {
       if hasPhysicalNotch {
         Image(systemName: "battery.100percent.bolt")
-          .dashboardTint(.green)
+          .dashboardTint(NotchAccent.mint)
       }
       Text("Charging")
         .font(.callout.weight(.semibold))
       Text("\(charging.level)%")
-        .font(.caption.weight(.bold).monospacedDigit())
+        .font(.notchNumeral(.caption))
         .rollingNumber(charging.level)
-        .dashboardTint(.green)
+        .dashboardTint(NotchAccent.mint)
     }
   }
 

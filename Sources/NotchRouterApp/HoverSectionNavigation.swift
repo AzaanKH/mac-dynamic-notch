@@ -71,6 +71,7 @@ private struct HoverSectionButtonStyle: ButtonStyle {
             lineWidth: contrast == .increased ? 1.5 : 0.5
           )
       }
+      .notchPressEffect(configuration.isPressed, scale: 0.97)
       .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 7, style: .continuous))
   }
 }

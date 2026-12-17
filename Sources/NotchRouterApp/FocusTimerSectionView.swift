@@ -3,7 +3,7 @@ import SwiftUI
 struct FocusTimerSectionView: View {
   let timer: FocusTimerController
   @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
-  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: 14) {
@@ -25,26 +25,19 @@ struct FocusTimerSectionView: View {
 
   private var timerRing: some View {
     ZStack {
-      Circle()
-        .stroke(.white.opacity(contrast == .increased ? 0.45 : 0.12), lineWidth: 8)
-
-      Circle()
-        .trim(from: 0, to: timer.progress)
-        .stroke(
-          timer.phase == .completed ? Color.green : Color.indigo,
-          style: StrokeStyle(
-            lineWidth: 8,
-            lineCap: .round,
-            dash: differentiateWithoutColor && timer.phase != .completed ? [7, 5] : []
-          )
-        )
-        .rotationEffect(.degrees(-90))
-        .animation(.linear(duration: 0.2), value: timer.progress)
+      NotchProgressRing(
+        progress: timer.progress,
+        tint: timer.phase == .completed ? .green : .indigo,
+        lineWidth: 8,
+        isDashed: differentiateWithoutColor && timer.phase != .completed
+      )
+      .animation(reduceMotion ? nil : .linear(duration: 0.2), value: timer.progress)
 
       VStack(spacing: 4) {
         Image(systemName: timer.phase == .completed ? "checkmark" : "timer")
           .font(.system(size: 17, weight: .semibold))
           .dashboardTint(timer.phase == .completed ? .green : .indigo)
+          .completionBounce(timer.phase == .completed)
         Text(timer.formattedRemaining)
           .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
           .rollingNumber(timer.formattedRemaining, countsDown: true)
@@ -148,6 +141,7 @@ private struct FocusPresetButtonStyle: ButtonStyle {
             lineWidth: contrast == .increased ? 1.5 : 1
           )
       }
+      .notchPressEffect(configuration.isPressed, scale: 0.97)
       .contentShape(.focusEffect, Capsule())
   }
 }

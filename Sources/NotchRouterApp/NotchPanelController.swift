@@ -98,6 +98,17 @@ final class NotchPanelController {
         self.previouslyActiveApplication = nil
       }
     }
+    viewModel.onPointerChange = { [weak self] in
+      // Hover growth is off under Reduce Motion, so there is nothing to resize.
+      guard let self, self.viewModel.mode == .compact,
+        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      else { return }
+      // The pointer is on this panel, so it stays on its screen; skip the
+      // display selection, which can enumerate every window.
+      self.updateFrame(
+        for: .compact, animated: true, animation: NotchMotion.hover, on: self.panel.screen
+      )
+    }
     viewModel.onSectionChange = { [weak self] in
       self?.updateSystemMonitoring()
     }
@@ -312,9 +323,14 @@ final class NotchPanelController {
     )
   }
 
-  private func updateFrame(for mode: SurfaceMode, animated: Bool) {
+  private func updateFrame(
+    for mode: SurfaceMode,
+    animated: Bool,
+    animation: Animation = NotchMotion.surface,
+    on knownScreen: NSScreen? = nil
+  ) {
     defer { updateSystemMonitoring() }
-    guard let screen = targetScreen() else { return }
+    guard let screen = knownScreen ?? targetScreen() else { return }
     let screenChanged = displayID(for: screen) != lastResolvedScreenIdentifier
     lastResolvedScreenIdentifier = displayID(for: screen)
     lastResolvedMode = mode
@@ -349,14 +365,15 @@ final class NotchPanelController {
     if presentation != viewModel.presentation {
       viewModel.presentation = presentation
     }
+    let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let size = geometry.surfaceSize(
       for: mode,
       presentation: presentation,
-      hasRecentActivity: store.currentActivity != nil
+      hasRecentActivity: store.currentActivity != nil,
+      isHovered: viewModel.isPointerInside && !reduceMotion
     )
     let restingSize = NotchGeometry.restingPanelSize(surface: size, mode: mode)
     let restingFrame = panelFrame(size: restingSize, on: screen)
-    let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
     defer {
       if wasPanelSuppressed {
@@ -395,7 +412,7 @@ final class NotchPanelController {
     let transitionID = surfaceTransitionID
     isSurfaceTransitioning = true
     panel.setFrame(panelFrame(size: canvas, on: screen), display: true)
-    withAnimation(NotchMotion.surface, completionCriteria: .removed) {
+    withAnimation(animation, completionCriteria: .removed) {
       viewModel.surfaceSize = size
     } completion: { [weak self] in
       guard let self, transitionID == self.surfaceTransitionID else { return }
@@ -655,11 +672,16 @@ struct NotchGeometry {
     return CGSize(width: restingWidth + wings, height: menuBarHeight)
   }
 
+  /// How much the compact surface grows under the pointer: enough to show it
+  /// noticed, before the preview opens.
+  static let hoverGrowth = CGSize(width: 6, height: 2)
+
   /// Full surface size for a mode, including the ears on both sides.
   func surfaceSize(
     for mode: SurfaceMode,
     presentation: CompactPresentation,
-    hasRecentActivity: Bool
+    hasRecentActivity: Bool,
+    isHovered: Bool = false
   ) -> CGSize {
     var size: CGSize
     switch mode {
@@ -670,14 +692,19 @@ struct NotchGeometry {
         showsIndicator: presentation.showsIndicator
       )
     case .peek where presentation.primary == .music:
-      size = CGSize(
-        width: hasPhysicalNotch ? max(restingWidth + 238, 438) : 400,
-        height: hasPhysicalNotch ? max(restingHeight + 126, 158) : 136
+      size = peekSize(
+        CGSize(
+          width: hasPhysicalNotch ? max(restingWidth + 238, 438) : 400,
+          height: hasPhysicalNotch ? max(restingHeight + 126, 158) : 136
+        ),
+        presentation: presentation,
+        hasRecentActivity: hasRecentActivity
       )
     case .peek:
-      size = CGSize(
-        width: max(restingWidth + 208, 408),
-        height: max(restingHeight + 52, 90)
+      size = peekSize(
+        CGSize(width: max(restingWidth + 208, 408), height: max(restingHeight + 52, 90)),
+        presentation: presentation,
+        hasRecentActivity: hasRecentActivity
       )
     case .expanded:
       size = CGSize(width: 560, height: 500)
@@ -686,8 +713,27 @@ struct NotchGeometry {
     if mode == .peek, presentation.showsIndicator {
       size.height += 28
     }
+    if mode == .compact, isHovered {
+      size.width += Self.hoverGrowth.width
+      size.height += Self.hoverGrowth.height
+    }
     size.width += 2 * NotchSurfaceMetrics(mode: mode).earRadius
     return size
+  }
+
+  /// A preview at least as wide as the hovered compact body, so a pointer
+  /// that opened it from the edge of the wings is still inside it.
+  private func peekSize(
+    _ size: CGSize,
+    presentation: CompactPresentation,
+    hasRecentActivity: Bool
+  ) -> CGSize {
+    let hoveredCompactBody = compactSize(
+      primary: presentation.primary,
+      hasRecentActivity: hasRecentActivity,
+      showsIndicator: presentation.showsIndicator
+    ).width + Self.hoverGrowth.width
+    return CGSize(width: max(size.width, hoveredCompactBody), height: size.height)
   }
 
   /// Whether the panel should let a pointer at `point` reach the windows below:

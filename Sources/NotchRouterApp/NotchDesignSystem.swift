@@ -1,6 +1,38 @@
 import NotchRouterCore
 import SwiftUI
 
+// MARK: - Taste tokens
+
+// Values from the Alcove taste canvas in `taste/alcove`. The surface itself
+// stays #000 so it meets the hardware cutout without a seam; the warmth lives
+// in the ink, which is stone rather than pure white.
+
+enum NotchInk {
+  private static let stone = Color(red: 214 / 255, green: 211 / 255, blue: 209 / 255)
+
+  /// Titles and primary labels: #f5f5f4.
+  static let primary = Color(red: 245 / 255, green: 245 / 255, blue: 244 / 255)
+  /// Supporting copy: #d6d3d1 at 85%.
+  static let secondary = stone.opacity(0.85)
+  /// Captions and hints: #d6d3d1 at 68%.
+  static let tertiary = stone.opacity(0.68)
+  /// The "·" between two facts on one line: #57534d.
+  static let separator = Color(red: 87 / 255, green: 83 / 255, blue: 77 / 255)
+}
+
+enum NotchAccent {
+  /// Charging and other healthy-level status, drawn on a 30% track: #7bf1a8.
+  static let mint = Color(red: 123 / 255, green: 241 / 255, blue: 168 / 255)
+}
+
+extension Font {
+  /// Live values (timers, levels, percentages, counts) in SF Pro Rounded with
+  /// tabular digits, so they read as values and keep their width as they tick.
+  static func notchNumeral(_ style: Font.TextStyle, weight: Font.Weight = .bold) -> Font {
+    .system(style, design: .rounded, weight: weight).monospacedDigit()
+  }
+}
+
 // MARK: - Text and surface modifiers
 
 private enum DashboardTextProminence {
@@ -19,9 +51,9 @@ private struct DashboardTextContrastModifier: ViewModifier {
 
     switch prominence {
     case .secondary:
-      return .white.opacity(0.74)
+      return NotchInk.secondary
     case .tertiary:
-      return .white.opacity(0.6)
+      return NotchInk.tertiary
     }
   }
 
@@ -92,6 +124,26 @@ enum NotchMotion {
   static let surface = Animation.spring(duration: 0.42, bounce: 0.16)
   static let reduced = Animation.linear(duration: 0.12)
   static let section = Animation.spring(duration: 0.34, bounce: 0.12)
+  /// The compact surface acknowledging the pointer: quick, with no bounce,
+  /// so the peek that follows can take over its momentum.
+  static let hover = Animation.spring(duration: 0.2, bounce: 0)
+  static let press = Animation.easeOut(duration: 0.12)
+  /// Content leaves before the outline changes shape…
+  static let contentExit = Animation.easeOut(duration: 0.12)
+  /// …and arrives once the outline is mostly in place.
+  static let contentEntry = surface.delay(0.1)
+}
+
+extension AnyTransition {
+  /// The surface empties, resizes, then fills. Both halves carry their own
+  /// animation, so a swap still animates when the state change that caused it
+  /// was not made inside `withAnimation`.
+  static var notchMorph: AnyTransition {
+    .asymmetric(
+      insertion: AnyTransition(NotchMorphTransition()).animation(NotchMotion.contentEntry),
+      removal: AnyTransition(NotchMorphTransition()).animation(NotchMotion.contentExit)
+    )
+  }
 }
 
 /// Content entering or leaving the surface blurs and settles toward the top
@@ -224,24 +276,44 @@ struct MusicAmbientGlow: View {
   }
 }
 
+extension EnvironmentValues {
+  /// `ActivityStore.recentSuccesses`, set by the notch root.
+  @Entry var recentActivitySuccesses: [String: Date] = [:]
+}
+
 struct ActivityStatusGlyph: View {
   let state: ActivityState
   let size: CGFloat
+  /// When the activity last changed. Running work pulses once per change.
+  var lastUpdate: Date?
+  /// Identifies the activity in `recentActivitySuccesses`.
+  var activityID: String?
+  @Environment(\.recentActivitySuccesses) private var recentSuccesses
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var approvalBounces = 0
+  @State private var updatePulses = 0
 
   var body: some View {
     Image(systemName: state.symbolName)
       .font(.system(size: size * 0.43, weight: .semibold))
       .dashboardTint(state.tint)
-      .symbolEffect(.pulse, isActive: state == .running && !reduceMotion)
+      // A pulse that repeats while work runs redraws the notch every frame
+      // for as long as an agent works, which is hours with long-lived agent
+      // threads. One pulse per update still shows the work is alive.
+      .symbolEffect(.pulse, options: .nonRepeating, value: updatePulses)
       .symbolEffect(.bounce, options: .repeat(2), value: approvalBounces)
+      .completionBounce(
+        state == .succeeded, changedAt: activityID.flatMap { recentSuccesses[$0] }
+      )
       .symbolSwap(on: state)
       // Bounce only on the change into approval, not when a view is created
       // already in that state or when the request is resolved.
       .onChange(of: state) { _, newState in
         if newState == .needsApproval, !reduceMotion { approvalBounces += 1 }
+      }
+      .onChange(of: lastUpdate) { _, _ in
+        if state == .running, !reduceMotion { updatePulses += 1 }
       }
       .frame(width: size, height: size)
       .background(
@@ -256,6 +328,47 @@ struct ActivityStatusGlyph: View {
             lineWidth: contrast == .increased ? 1.5 : 0.5
           )
       }
+  }
+}
+
+/// Progress as a round-capped ring on a 30% track of its own tint.
+struct NotchProgressRing: View {
+  let progress: Double
+  let tint: Color
+  var lineWidth: CGFloat = 3
+  /// Dashes the filled arc for Differentiate Without Color.
+  var isDashed = false
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  var body: some View {
+    ZStack {
+      Circle()
+        .inset(by: lineWidth / 2)
+        .stroke(tint.opacity(contrast == .increased ? 0.5 : 0.3), lineWidth: lineWidth)
+      Circle()
+        .inset(by: lineWidth / 2)
+        .trim(from: 0, to: min(max(progress, 0), 1))
+        .stroke(
+          contrast == .increased ? Color.white : tint,
+          style: StrokeStyle(
+            lineWidth: lineWidth,
+            lineCap: .round,
+            dash: isDashed ? [lineWidth * 1.4, lineWidth * 1.2] : []
+          )
+        )
+        .rotationEffect(.degrees(-90))
+    }
+  }
+}
+
+/// The dot between two facts on one line, dimmer than either fact.
+struct NotchSeparatorDot: View {
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  var body: some View {
+    Text("·")
+      .foregroundStyle(contrast == .increased ? Color.white : NotchInk.separator)
+      .accessibilityHidden(true)
   }
 }
 
@@ -281,6 +394,28 @@ struct NotchSectionButtonStyle: ButtonStyle {
         in: RoundedRectangle(cornerRadius: 9)
       )
       .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 9))
+  }
+}
+
+extension View {
+  /// A pressed button shrinks slightly, confirming the click before its action
+  /// lands. Round buttons use 0.95, pills 0.97: the wider the control, the
+  /// smaller the scale needs to be to read as the same press.
+  func notchPressEffect(_ isPressed: Bool, scale: CGFloat) -> some View {
+    modifier(NotchPressEffect(isPressed: isPressed, scale: scale))
+  }
+}
+
+private struct NotchPressEffect: ViewModifier {
+  let isPressed: Bool
+  let scale: CGFloat
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func body(content: Content) -> some View {
+    // Scoped so only the scale animates; the fill change stays immediate.
+    content.animation(NotchMotion.press) {
+      $0.scaleEffect(isPressed && !reduceMotion ? scale : 1)
+    }
   }
 }
 
@@ -329,6 +464,7 @@ struct NotchSubtleButtonStyle: ButtonStyle {
             lineWidth: contrast == .increased ? 1.5 : 0.5
           )
       }
+      .notchPressEffect(configuration.isPressed, scale: 0.97)
       .contentShape(.focusEffect, Capsule())
   }
 }
@@ -354,6 +490,7 @@ struct NotchIconButtonStyle: ButtonStyle {
             lineWidth: contrast == .increased ? 1.5 : 0.5
           )
       }
+      .notchPressEffect(configuration.isPressed, scale: 0.95)
       .contentShape(.focusEffect, Circle())
   }
 }
@@ -381,6 +518,7 @@ struct NotchAccentButtonStyle: ButtonStyle {
             lineWidth: contrast == .increased ? 1.5 : 1
           )
       }
+      .notchPressEffect(configuration.isPressed, scale: 0.97)
       .contentShape(.focusEffect, Capsule())
   }
 }
@@ -425,6 +563,7 @@ struct NotchCircularButtonStyle: ButtonStyle {
             lineWidth: contrast == .increased ? 1.5 : 0.5
           )
       }
+      .notchPressEffect(configuration.isPressed, scale: 0.95)
       .contentShape(.focusEffect, Circle())
   }
 }
@@ -437,6 +576,7 @@ extension ActivityState {
     case .queued: "Queued"
     case .running: "Working"
     case .needsApproval: "Needs review"
+    case .limited: "Limited"
     case .stale: "Disconnected"
     case .succeeded: "Completed"
     case .failed: "Failed"
@@ -449,6 +589,7 @@ extension ActivityState {
     case .queued: "clock"
     case .running: "sparkles"
     case .needsApproval: "hand.raised.fill"
+    case .limited: "hourglass"
     case .stale: "wifi.slash"
     case .succeeded: "checkmark"
     case .failed: "exclamationmark"
@@ -461,6 +602,7 @@ extension ActivityState {
     case .queued: .gray
     case .running: .cyan
     case .needsApproval: .orange
+    case .limited: .yellow
     case .stale: .gray
     case .succeeded: .green
     case .failed: .red
@@ -473,6 +615,7 @@ extension ActivityState {
     case .queued: "Queued"
     case .running: "Work is in progress"
     case .needsApproval: "Your review is required"
+    case .limited: "Waiting for a usage limit to reset"
     case .stale: "No recent heartbeat"
     case .succeeded: "Completed successfully"
     case .failed: "The activity failed"
@@ -518,6 +661,32 @@ private struct SymbolSwapModifier<Value: Equatable>: ViewModifier {
   }
 }
 
+private struct CompletionBounceModifier: ViewModifier {
+  let isComplete: Bool
+  let changedAt: Date?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var bounces = 0
+
+  /// How recent a completion must be for a newly created glyph to mark it.
+  private static let freshness: TimeInterval = 2
+
+  func body(content: Content) -> some View {
+    content
+      .symbolEffect(.bounce, options: .nonRepeating, value: bounces)
+      .onChange(of: isComplete) { _, isComplete in
+        if isComplete, !reduceMotion { bounces += 1 }
+      }
+      .task {
+        guard isComplete, !reduceMotion, let changedAt,
+          -changedAt.timeIntervalSinceNow < Self.freshness
+        else { return }
+        // Wait for the surface's entrance, so the bounce is seen.
+        try? await Task.sleep(for: .milliseconds(250))
+        bounces += 1
+      }
+  }
+}
+
 private struct RollingNumberModifier<Value: Equatable>: ViewModifier {
   let value: Value
   let countsDown: Bool
@@ -535,6 +704,14 @@ extension View {
   /// Reduce Motion.
   func symbolSwap<Value: Equatable>(on value: Value) -> some View {
     modifier(SymbolSwapModifier(value: value))
+  }
+
+  /// Bounces a symbol once when `isComplete` turns true, marking the moment
+  /// work finishes. A view that appears already complete stays still, unless
+  /// `changedAt` shows it completed a moment ago: a view created to show a
+  /// success that just arrived still marks it.
+  func completionBounce(_ isComplete: Bool, changedAt: Date? = nil) -> some View {
+    modifier(CompletionBounceModifier(isComplete: isComplete, changedAt: changedAt))
   }
 
   /// Rolls changed digits into place instead of replacing the whole label.

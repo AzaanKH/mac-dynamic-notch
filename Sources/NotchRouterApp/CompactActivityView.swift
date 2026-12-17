@@ -9,6 +9,7 @@ struct CompactActivityView: View {
   let isPeek: Bool
   let currentSection: NotchSection?
   let onSelectSection: (NotchSection) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: 5) {
@@ -39,7 +40,10 @@ struct CompactActivityView: View {
   private func physicalNotchLayout(_ activity: AIActivity) -> some View {
     HStack(spacing: 8) {
       HStack(spacing: 7) {
-        ActivityStatusGlyph(state: activity.state, size: 19)
+        ActivityStatusGlyph(
+          state: activity.state, size: 19,
+          lastUpdate: activity.updatedAt, activityID: activity.id
+        )
         Text(activity.source)
           .font(.callout.weight(.semibold))
           .lineLimit(1)
@@ -67,15 +71,17 @@ struct CompactActivityView: View {
 
   private func softwareNotchLayout(_ activity: AIActivity) -> some View {
     HStack(spacing: 9) {
-      ActivityStatusGlyph(state: activity.state, size: isPeek ? 24 : 20)
+      ActivityStatusGlyph(
+        state: activity.state, size: isPeek ? 24 : 20,
+        lastUpdate: activity.updatedAt, activityID: activity.id
+      )
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 5) {
           Text(activity.source)
             .font(.caption.weight(.semibold))
             .dashboardSecondaryText()
-          Text("·")
-            .dashboardTertiaryText()
+          NotchSeparatorDot()
           Text(activity.state.shortLabel)
             .font(.caption.weight(.semibold))
             .dashboardTint(activity.state.tint)
@@ -96,10 +102,12 @@ struct CompactActivityView: View {
       if let progress = activity.progress,
         !activity.state.isTerminal
       {
-        ProgressView(value: progress)
-          .progressViewStyle(.circular)
-          .controlSize(.small)
-          .tint(activity.state.tint)
+        NotchProgressRing(progress: progress, tint: activity.state.tint)
+          .frame(width: 18, height: 18)
+          .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: progress)
+          .accessibilityElement()
+          .accessibilityLabel("Progress")
+          .accessibilityValue(progress.formatted(.percent.precision(.fractionLength(0))))
       } else {
         Image(systemName: "chevron.down")
           .font(.caption.weight(.bold))
@@ -130,7 +138,7 @@ private struct ActiveCountBadge: View {
   var body: some View {
     if count > 0 {
       Text("\(count)")
-        .font(.caption2.weight(.bold).monospacedDigit())
+        .font(.notchNumeral(.caption2))
         .rollingNumber(count)
         .foregroundStyle(contrast == .increased ? Color.black : Color.cyan)
         .padding(.horizontal, 6)
