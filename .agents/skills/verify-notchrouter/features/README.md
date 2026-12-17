@@ -26,11 +26,8 @@ integration enablement cannot be proven under the baseline's forced-off flags.
 - [Optional integrations](integrations.md): clipboard, music, browser bridge, and their isolation limits.
 - [System status](system.md): system section, local metrics, and battery presentation.
 
-## Seed proof coverage
+## Coverage
 
-The skill's creation run proved `notchctl send` running → succeeded, listing,
-persisted history, and panel → Activity → Show details. Native discovery
-initially failed, but direct access by the unique bundle ID succeeded.
-Other entry points are recipes, not claims of completed verification.
-See the run's artifacts for machine-specific evidence; do not treat an old
-passing run as verification of new code.
+These recipes describe how to verify each entry point; they are not records of
+completed verification. A passing run on an earlier build does not verify new
+code.

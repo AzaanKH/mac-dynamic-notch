@@ -37,8 +37,8 @@ cleanup deletes only the generated domain. Existing app preferences are untouche
 
 Readiness means the recorded PID owns the private socket, `/v1/health` returns
 `{"status":"ok"}`, authenticated listing succeeds, and unauthenticated listing
-fails with 401. No TCP listener is allowed. Legacy TCP normally uses 48271 but
-is disabled here. Launch failures clean up their disposable process and state.
+fails with 401. No TCP listener is allowed; legacy TCP is disabled here.
+Launch failures clean up their disposable process and state.
 
 This runs the real app, with no dry-run mode or mocked stores. Launch arguments
 hold clipboard capture, music integration, notifications, focus sound, crash
@@ -102,6 +102,11 @@ expanded panel, `await notch.pressKey("2")` selects Focus and
 If native discovery fails, retry `cua.getApp` once with the recorded bundle ID.
 If that also fails, retain the CLI proof and report desktop checks blocked.
 Do not substitute API success for UI verification.
+
+Recipes describe the app as it was when they were written. If a recipe names a
+control, command, or file that the current build lacks, record that step
+blocked with what you observed, check the source to confirm the change, and
+correct the recipe so it matches the code.
 
 ## Evidence
 

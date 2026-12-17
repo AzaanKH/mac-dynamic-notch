@@ -55,6 +55,6 @@ PY
 
 - The shelf stores security-scoped bookmarks, not copies. Do not use user files
   to test deletion, missing files, or bookmark cleanup.
-- AirDrop opens a real sharing flow and is outside this seed proof.
+- AirDrop opens a real sharing flow and is outside the isolated baseline.
 - Browser downloads are a separate bridge path; a shelf addition cannot verify them.
 - Clear and Clean Missing need their own UI actions and saved-state observations.
